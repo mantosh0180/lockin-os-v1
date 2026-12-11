@@ -1,0 +1,2212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#09090B" />
+  <title>LOCKIN OS — Execution Terminal</title>
+  <style>
+    :root {
+      --bg-void: #09090B;
+      --bg-surface: #121215;
+      --bg-elevated: #1A1A20;
+      --border: #27272A;
+      --border-bright: #3F3F46;
+      --text-primary: #FAFAFA;
+      --text-secondary: #A1A1AA;
+      --text-muted: #71717A;
+      --cyan: #06B6D4;
+      --cyan-dim: rgba(6, 182, 212, 0.14);
+      --emerald: #10B981;
+      --emerald-dim: rgba(16, 185, 129, 0.14);
+      --amber: #F59E0B;
+      --amber-dim: rgba(245, 158, 11, 0.14);
+      --crimson: #EF4444;
+      --crimson-dim: rgba(239, 68, 68, 0.14);
+      --violet: #8B5CF6;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      background-color: var(--bg-void);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      height: 100%;
+      overflow-x: hidden;
+      overscroll-behavior-y: none;
+    }
+
+    body {
+      padding-top: env(safe-area-inset-top, 12px);
+      padding-bottom: calc(84px + env(safe-area-inset-bottom, 12px));
+    }
+
+    /* Scrollbar */
+    ::-webkit-scrollbar { width: 4px; height: 4px; }
+    ::-webkit-scrollbar-track { background: var(--bg-void); }
+    ::-webkit-scrollbar-thumb { background: var(--border-bright); border-radius: 4px; }
+
+    /* Top Bar */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: rgba(9, 9, 11, 0.9);
+      backdrop-filter: blur(14px);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--cyan);
+      box-shadow: 0 0 12px var(--cyan);
+      animation: pulse 2s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.85); }
+    }
+
+    .brand-title {
+      font-family: var(--font-mono);
+      font-weight: 800;
+      font-size: 15px;
+      letter-spacing: 1.5px;
+    }
+
+    .brand-sub {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--text-muted);
+      letter-spacing: 0.5px;
+    }
+
+    .top-badges {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .pill {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 5px 9px;
+      border-radius: 6px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .pill.streak { color: var(--amber); border-color: rgba(245, 158, 11, 0.35); background: var(--amber-dim); }
+    .pill.freeze { color: var(--cyan); border-color: rgba(6, 182, 212, 0.35); background: var(--cyan-dim); }
+
+    /* Main Container */
+    .container {
+      max-width: 600px;
+      margin: 0 auto;
+      padding: 16px;
+    }
+
+    .view { display: none; animation: fadeIn 0.2s ease; }
+    .view.active { display: block; }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Cards */
+    .card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+      margin-bottom: 14px;
+    }
+
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+
+    .card-title {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 1.2px;
+      color: var(--text-secondary);
+      font-weight: 700;
+    }
+
+    /* Date & Day Strip */
+    .date-strip {
+      display: flex;
+      justify-content: space-between;
+      gap: 6px;
+      margin-bottom: 14px;
+    }
+
+    .day-chip {
+      flex: 1;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 4px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .day-chip.active {
+      border-color: var(--cyan);
+      background: var(--cyan-dim);
+    }
+
+    .day-chip.locked-past {
+      opacity: 0.72;
+    }
+
+    .day-chip .d-name {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--text-muted);
+      text-transform: uppercase;
+    }
+
+    .day-chip.active .d-name { color: var(--cyan); font-weight: 700; }
+
+    .day-chip .d-num {
+      font-family: var(--font-mono);
+      font-size: 14px;
+      font-weight: 700;
+      margin: 3px 0;
+    }
+
+    .day-chip .d-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      margin: 0 auto;
+      background: var(--border-bright);
+    }
+
+    .day-chip .d-dot.high { background: var(--emerald); }
+    .day-chip .d-dot.mid { background: var(--amber); }
+    .day-chip .d-dot.low { background: var(--crimson); }
+
+    /* Hero Execution Ring + Next Block */
+    .hero-grid {
+      display: grid;
+      grid-template-columns: 96px 1fr;
+      gap: 16px;
+      align-items: center;
+    }
+
+    .ring-wrap {
+      position: relative;
+      width: 96px;
+      height: 96px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .ring-wrap svg {
+      transform: rotate(-90deg);
+      width: 96px;
+      height: 96px;
+    }
+
+    .ring-bg { fill: none; stroke: var(--bg-elevated); stroke-width: 8; }
+    .ring-fg {
+      fill: none;
+      stroke: var(--cyan);
+      stroke-width: 8;
+      stroke-linecap: round;
+      stroke-dasharray: 251.2;
+      stroke-dashoffset: 251.2;
+      transition: stroke-dashoffset 0.5s ease, stroke 0.3s ease;
+    }
+
+    .ring-label {
+      position: absolute;
+      text-align: center;
+    }
+
+    .ring-pct {
+      font-family: var(--font-mono);
+      font-size: 20px;
+      font-weight: 800;
+      display: block;
+    }
+
+    .ring-sub {
+      font-family: var(--font-mono);
+      font-size: 9px;
+      color: var(--text-muted);
+      text-transform: uppercase;
+    }
+
+    .hero-info h2 {
+      font-size: 16px;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+
+    .hero-countdown {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--cyan);
+      margin-bottom: 8px;
+    }
+
+    .profile-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      padding: 4px 8px;
+      border-radius: 6px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-bright);
+      color: var(--text-secondary);
+    }
+
+    /* Alert Banner */
+    .alert-banner {
+      border-radius: 10px;
+      padding: 11px 14px;
+      margin-bottom: 14px;
+      font-size: 12px;
+      line-height: 1.45;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .alert-banner.locked {
+      background: rgba(239, 68, 68, 0.1);
+      border: 1px solid rgba(239, 68, 68, 0.35);
+      color: #FCA5A5;
+    }
+
+    .alert-banner.reminder {
+      background: var(--amber-dim);
+      border: 1px solid rgba(245, 158, 11, 0.4);
+      color: #FDE68A;
+    }
+
+    /* Routine Block Cards */
+    .block-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .block-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--border-bright);
+      border-radius: 12px;
+      padding: 14px;
+      transition: all 0.2s ease;
+    }
+
+    .block-card.status-completed {
+      border-left-color: var(--emerald);
+      background: linear-gradient(90deg, rgba(16,185,129,0.06) 0%, var(--bg-surface) 100%);
+    }
+
+    .block-card.status-active {
+      border-left-color: var(--cyan);
+      border-color: rgba(6, 182, 212, 0.45);
+      box-shadow: 0 0 20px rgba(6, 182, 212, 0.08);
+    }
+
+    .block-card.status-overdue {
+      border-left-color: var(--amber);
+      border-color: rgba(245, 158, 11, 0.4);
+    }
+
+    .block-card.status-missed {
+      border-left-color: var(--crimson);
+      opacity: 0.82;
+    }
+
+    .block-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+    }
+
+    .block-time {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-secondary);
+      margin-bottom: 4px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .cat-tag {
+      font-size: 10px;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-weight: 700;
+      text-transform: uppercase;
+      background: var(--bg-elevated);
+      color: var(--cyan);
+      border: 1px solid var(--border-bright);
+    }
+
+    .block-title {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text-primary);
+      margin-bottom: 3px;
+    }
+
+    .block-card.status-completed .block-title {
+      color: var(--emerald);
+    }
+
+    .block-desc {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .check-btn {
+      min-width: 42px;
+      height: 42px;
+      border-radius: 10px;
+      border: 1.5px solid var(--border-bright);
+      background: var(--bg-elevated);
+      color: var(--text-secondary);
+      font-family: var(--font-mono);
+      font-size: 16px;
+      font-weight: 800;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.15s ease;
+    }
+
+    .check-btn:active { transform: scale(0.92); }
+
+    .block-card.status-completed .check-btn {
+      background: var(--emerald);
+      border-color: var(--emerald);
+      color: #052E16;
+    }
+
+    .block-card.status-missed .check-btn {
+      background: var(--crimson-dim);
+      border-color: var(--crimson);
+      color: var(--crimson);
+      cursor: not-allowed;
+    }
+
+    .pow-display {
+      margin-top: 10px;
+      padding-top: 8px;
+      border-top: 1px dashed var(--border);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-secondary);
+    }
+
+    .pow-display span {
+      color: var(--emerald);
+      font-weight: 700;
+    }
+
+    .block-actions-row {
+      margin-top: 10px;
+      display: flex;
+      gap: 8px;
+    }
+
+    .mini-btn {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 700;
+      padding: 5px 9px;
+      border-radius: 6px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-bright);
+      color: var(--text-secondary);
+      cursor: pointer;
+    }
+
+    .mini-btn:hover { border-color: var(--cyan); color: var(--cyan); }
+
+    /* AI Accountability Officer Card */
+    .coach-card {
+      background: linear-gradient(145deg, #121218 0%, #0D131A 100%);
+      border: 1px solid rgba(6, 182, 212, 0.35);
+      border-radius: 14px;
+      padding: 16px;
+      margin-bottom: 14px;
+    }
+
+    .coach-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+
+    .coach-badge {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 800;
+      color: var(--cyan);
+      letter-spacing: 1px;
+    }
+
+    .coach-tone-select {
+      background: var(--bg-void);
+      color: var(--text-primary);
+      border: 1px solid var(--border-bright);
+      border-radius: 6px;
+      padding: 4px 8px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+    }
+
+    .coach-message {
+      font-size: 13.5px;
+      line-height: 1.55;
+      color: var(--text-primary);
+      margin-bottom: 10px;
+    }
+
+    .coach-metrics {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .coach-tag {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      padding: 4px 8px;
+      border-radius: 6px;
+      background: rgba(255,255,255,0.04);
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+    }
+
+    /* Buttons & Inputs */
+    .btn-primary {
+      width: 100%;
+      padding: 12px 16px;
+      border-radius: 10px;
+      border: none;
+      background: var(--cyan);
+      color: #042F2E;
+      font-family: var(--font-mono);
+      font-weight: 800;
+      font-size: 13px;
+      letter-spacing: 0.5px;
+      cursor: pointer;
+      transition: opacity 0.15s;
+    }
+
+    .btn-primary:active { opacity: 0.85; }
+
+    .btn-secondary {
+      padding: 10px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--border-bright);
+      background: var(--bg-elevated);
+      color: var(--text-primary);
+      font-family: var(--font-mono);
+      font-weight: 700;
+      font-size: 12px;
+      cursor: pointer;
+    }
+
+    .btn-danger {
+      padding: 10px 14px;
+      border-radius: 10px;
+      border: 1px solid rgba(239,68,68,0.45);
+      background: var(--crimson-dim);
+      color: #FCA5A5;
+      font-family: var(--font-mono);
+      font-weight: 700;
+      font-size: 12px;
+      cursor: pointer;
+    }
+
+    .input-group {
+      margin-bottom: 12px;
+    }
+
+    .input-group label {
+      display: block;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-secondary);
+      margin-bottom: 5px;
+      text-transform: uppercase;
+    }
+
+    .input-field {
+      width: 100%;
+      background: var(--bg-void);
+      border: 1px solid var(--border-bright);
+      border-radius: 8px;
+      padding: 10px 12px;
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 14px;
+    }
+
+    .input-field:focus {
+      outline: none;
+      border-color: var(--cyan);
+    }
+
+    .row-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    /* Analytics Charts */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .kpi-box {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+    }
+
+    .kpi-val {
+      font-family: var(--font-mono);
+      font-size: 22px;
+      font-weight: 800;
+      color: var(--text-primary);
+      margin-bottom: 3px;
+    }
+
+    .kpi-lbl {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--text-muted);
+      text-transform: uppercase;
+    }
+
+    .bar-chart {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      height: 140px;
+      padding-top: 20px;
+      gap: 8px;
+    }
+
+    .bar-col {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      height: 100%;
+      justify-content: flex-end;
+    }
+
+    .bar-fill {
+      width: 100%;
+      max-width: 34px;
+      border-radius: 6px 6px 2px 2px;
+      background: var(--cyan);
+      min-height: 4px;
+      transition: height 0.4s ease;
+    }
+
+    .bar-val {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--text-secondary);
+      margin-bottom: 4px;
+    }
+
+    .bar-lbl {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--text-muted);
+      margin-top: 6px;
+    }
+
+    /* Heatmap */
+    .heatmap-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 6px;
+    }
+
+    .heat-cell {
+      aspect-ratio: 1;
+      border-radius: 5px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-mono);
+      font-size: 9px;
+      color: var(--text-muted);
+    }
+
+    .heat-cell.lvl-1 { background: rgba(6, 182, 212, 0.2); border-color: rgba(6, 182, 212, 0.4); color: var(--text-primary); }
+    .heat-cell.lvl-2 { background: rgba(16, 185, 129, 0.35); border-color: rgba(16, 185, 129, 0.6); color: var(--text-primary); }
+    .heat-cell.lvl-3 { background: var(--emerald); border-color: var(--emerald); color: #052E16; font-weight: 800; }
+    .heat-cell.lvl-miss { background: rgba(239, 68, 68, 0.22); border-color: rgba(239, 68, 68, 0.5); color: #FCA5A5; }
+
+    /* Category Breakdown */
+    .cat-row {
+      margin-bottom: 10px;
+    }
+
+    .cat-row-top {
+      display: flex;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      margin-bottom: 4px;
+    }
+
+    .progress-track {
+      height: 8px;
+      background: var(--bg-elevated);
+      border-radius: 99px;
+      overflow: hidden;
+    }
+
+    .progress-bar {
+      height: 100%;
+      background: var(--cyan);
+      border-radius: 99px;
+    }
+
+    /* Toggle Switch */
+    .toggle-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px 0;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .toggle-row:last-child { border-bottom: none; }
+
+    .toggle-info h4 { font-size: 13.5px; margin-bottom: 2px; }
+    .toggle-info p { font-size: 11.5px; color: var(--text-muted); }
+
+    .switch {
+      position: relative;
+      width: 44px;
+      height: 24px;
+      flex-shrink: 0;
+    }
+
+    .switch input { opacity: 0; width: 0; height: 0; }
+
+    .slider {
+      position: absolute;
+      cursor: pointer;
+      inset: 0;
+      background-color: var(--bg-elevated);
+      border: 1px solid var(--border-bright);
+      border-radius: 24px;
+      transition: 0.2s;
+    }
+
+    .slider:before {
+      position: absolute;
+      content: "";
+      height: 16px;
+      width: 16px;
+      left: 3px;
+      bottom: 3px;
+      background-color: var(--text-secondary);
+      border-radius: 50%;
+      transition: 0.2s;
+    }
+
+    input:checked + .slider {
+      background-color: var(--cyan-dim);
+      border-color: var(--cyan);
+    }
+
+    input:checked + .slider:before {
+      transform: translateX(20px);
+      background-color: var(--cyan);
+    }
+
+    /* Bottom Navigation */
+    .bottom-nav {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      z-index: 50;
+      background: rgba(18, 18, 21, 0.96);
+      backdrop-filter: blur(16px);
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: space-around;
+      padding: 8px 6px calc(8px + env(safe-area-inset-bottom, 4px));
+    }
+
+    .nav-btn {
+      background: none;
+      border: none;
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 700;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      padding: 6px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+
+    .nav-btn.active {
+      color: var(--cyan);
+      background: var(--cyan-dim);
+    }
+
+    .nav-icon { font-size: 16px; }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.8);
+      backdrop-filter: blur(6px);
+      z-index: 100;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .modal-backdrop.open { display: flex; }
+
+    .modal-box {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-bright);
+      border-radius: 16px;
+      padding: 20px;
+      width: 100%;
+      max-width: 440px;
+      max-height: 88vh;
+      overflow-y: auto;
+    }
+
+    .modal-title {
+      font-family: var(--font-mono);
+      font-size: 15px;
+      font-weight: 800;
+      margin-bottom: 6px;
+    }
+
+    .modal-sub {
+      font-size: 12.5px;
+      color: var(--text-secondary);
+      margin-bottom: 14px;
+      line-height: 1.45;
+    }
+
+    /* Focus Timer Overlay */
+    .focus-timer-display {
+      font-family: var(--font-mono);
+      font-size: 44px;
+      font-weight: 800;
+      text-align: center;
+      color: var(--cyan);
+      margin: 18px 0;
+      letter-spacing: 2px;
+    }
+
+    /* Empty State */
+    .empty-box {
+      text-align: center;
+      padding: 28px 16px;
+      border: 1px dashed var(--border-bright);
+      border-radius: 12px;
+      margin-bottom: 12px;
+    }
+
+    .empty-box h3 { font-size: 15px; margin-bottom: 6px; }
+    .empty-box p { font-size: 12.5px; color: var(--text-muted); margin-bottom: 14px; }
+  </style>
+</head>
+<body>
+
+  <!-- Top Status Bar -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-dot"></div>
+      <div>
+        <div class="brand-title">LOCKIN OS</div>
+        <div class="brand-sub" id="topDateLabel">EXECUTION TERMINAL</div>
+      </div>
+    </div>
+    <div class="top-badges">
+      <div class="pill streak" title="Current Discipline Streak">🔥 <span id="streakCount">0</span>d</div>
+      <div class="pill freeze" title="Freeze Tokens (Earned every 14 days at 85%+)">❄️ <span id="freezeCount">1</span></div>
+    </div>
+  </header>
+
+  <main class="container">
+
+    <!-- ==================== VIEW 1: TODAY / EXECUTION ==================== -->
+    <section id="view-today" class="view active">
+
+      <!-- 7-Day Selector Strip -->
+      <div class="date-strip" id="weekStrip"></div>
+
+      <!-- Lockout / Overdue Alert Banner -->
+      <div id="statusBanner" style="display:none;"></div>
+
+      <!-- Hero Execution Card -->
+      <div class="card">
+        <div class="hero-grid">
+          <div class="ring-wrap">
+            <svg viewBox="0 0 96 96">
+              <circle class="ring-bg" cx="48" cy="48" r="40"></circle>
+              <circle class="ring-fg" id="heroRing" cx="48" cy="48" r="40"></circle>
+            </svg>
+            <div class="ring-label">
+              <span class="ring-pct" id="heroPct">0%</span>
+              <span class="ring-sub" id="heroRatio">0/0</span>
+            </div>
+          </div>
+          <div class="hero-info">
+            <div class="profile-badge" id="activeProfileBadge">PROFILE: STANDARD</div>
+            <h2 id="nextBlockTitle" style="margin-top:8px;">All Blocks Clear</h2>
+            <div class="hero-countdown" id="nextBlockTimer">No upcoming blocks</div>
+            <div style="display:flex; gap:8px; margin-top:6px;">
+              <button class="mini-btn" onclick="openBuilderModal()">+ ADD BLOCK</button>
+              <button class="mini-btn" onclick="testAlarmSound()">🔔 TEST ALARM</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Adaptive AI Accountability Officer -->
+      <div class="coach-card">
+        <div class="coach-header">
+          <span class="coach-badge">⚡ AI ACCOUNTABILITY OFFICER</span>
+          <select class="coach-tone-select" id="coachToneSelect" onchange="changeCoachTone(this.value)">
+            <option value="commander">TONE: COMMANDER</option>
+            <option value="mentor">TONE: MENTOR</option>
+            <option value="brutal">TONE: BRUTAL HONESTY</option>
+          </select>
+        </div>
+        <div class="coach-message" id="coachMessage">
+          Initializing telemetry analysis...
+        </div>
+        <div class="coach-metrics" id="coachMetrics"></div>
+      </div>
+
+      <!-- Daily Routine Blocks -->
+      <div class="card-header" style="margin-top:6px;">
+        <span class="card-title" id="scheduleListTitle">TODAY'S EXECUTION LEDGER</span>
+        <span class="card-title" id="lockStateLabel" style="color:var(--emerald);">● EDITABLE</span>
+      </div>
+
+      <div class="block-list" id="routineBlockList"></div>
+    </section>
+
+    <!-- ==================== VIEW 2: ANALYTICS & INSIGHTS ==================== -->
+    <section id="view-analytics" class="view">
+      <div class="kpi-grid">
+        <div class="kpi-box">
+          <div class="kpi-val" id="kpiWeeklyRate">0%</div>
+          <div class="kpi-lbl">7-Day Execution</div>
+        </div>
+        <div class="kpi-box">
+          <div class="kpi-val" id="kpiMonthlyRate">0%</div>
+          <div class="kpi-lbl">30-Day Execution</div>
+        </div>
+        <div class="kpi-box">
+          <div class="kpi-val" id="kpiBestStreak">0d</div>
+          <div class="kpi-lbl">Best Streak</div>
+        </div>
+        <div class="kpi-box">
+          <div class="kpi-val" id="kpiTotalDone">0</div>
+          <div class="kpi-lbl">Verified Outputs</div>
+        </div>
+      </div>
+
+      <!-- Weekly Bar Chart -->
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">LAST 7 DAYS COMPLETION (%)</span>
+          <span class="card-title" style="color:var(--cyan);">TARGET: 85%</span>
+        </div>
+        <div class="bar-chart" id="weeklyBarChart"></div>
+      </div>
+
+      <!-- 28-Day Consistency Heatmap -->
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">28-DAY DISCIPLINE HEATMAP</span>
+          <span class="card-title">IMMUTABLE LEDGER</span>
+        </div>
+        <div class="heatmap-grid" id="monthlyHeatmap"></div>
+      </div>
+
+      <!-- Category Breakdown -->
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">CATEGORY EXECUTION BREAKDOWN</span>
+        </div>
+        <div id="categoryBreakdown"></div>
+      </div>
+
+      <!-- Proof of Work Journal -->
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">RECENT PROOF-OF-WORK LOGS</span>
+        </div>
+        <div id="powJournalList" style="font-size:12.5px; color:var(--text-secondary);"></div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 3: ROUTINE ARCHITECT ==================== -->
+    <section id="view-architect" class="view">
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">ROUTINE ARCHITECT & PROFILES</span>
+        </div>
+        <p style="font-size:12.5px; color:var(--text-secondary); margin-bottom:12px; line-height:1.45;">
+          Customize your daily routine blocks (4–8 blocks recommended). Changes apply to active/future days. Past days remain cryptographically locked.
+        </p>
+
+        <div class="input-group">
+          <label>Select Day Profile to Edit</label>
+          <select class="input-field" id="profileSelector" onchange="switchEditingProfile(this.value)">
+            <option value="weekday">Weekday Grind (Mon – Sat)</option>
+            <option value="weekend">Recovery / Deep Work (Sunday)</option>
+          </select>
+        </div>
+
+        <div style="display:flex; gap:8px; margin-bottom:14px;">
+          <button class="btn-primary" style="flex:2;" onclick="openBuilderModal()">+ CREATE NEW BLOCK</button>
+          <button class="btn-secondary" style="flex:1;" onclick="openTemplatesModal()">TEMPLATES</button>
+        </div>
+
+        <div class="block-list" id="architectBlockList"></div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 4: STRICT MODE & SETTINGS ==================== -->
+    <section id="view-settings" class="view">
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">STRICT MODE ENFORCEMENT</span>
+        </div>
+
+        <div class="toggle-row">
+          <div class="toggle-info">
+            <h4>Midnight Immutable Lockout</h4>
+            <p>Past days lock permanently at 23:59. No retroactive checkoffs.</p>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="optMidnightLock" checked disabled />
+            <span class="slider"></span>
+          </label>
+        </div>
+
+        <div class="toggle-row">
+          <div class="toggle-info">
+            <h4>Require Proof-of-Work Output</h4>
+            <p>Mandate a 1-line tangible output log before marking blocks done.</p>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="optRequirePow" onchange="saveSettings()" />
+            <span class="slider"></span>
+          </label>
+        </div>
+
+        <div class="toggle-row">
+          <div class="toggle-info">
+            <h4>Same-Day Edit Lockout</h4>
+            <p>Prevent deleting or weakening today's blocks once the day begins.</p>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="optSameDayLock" onchange="saveSettings()" />
+            <span class="slider"></span>
+          </label>
+        </div>
+
+        <div class="toggle-row">
+          <div class="toggle-info">
+            <h4>Strict Grace Windows</h4>
+            <p>Blocks expire automatically 90 mins after end time if uncompleted.</p>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="optGraceWindow" onchange="saveSettings()" />
+            <span class="slider"></span>
+          </label>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">NOTIFICATIONS & BACKUP</span>
+        </div>
+        <div style="display:flex; flex-direction:column; gap:10px;">
+          <button class="btn-primary" onclick="requestNotificationPermission()">🔔 ENABLE NATIVE REMINDERS & ALARMS</button>
+          <button class="btn-secondary" onclick="useFreezeToken()">❄️ DEPLOY FREEZE TOKEN FOR TODAY (<span id="freezeBtnCount">1</span> LEFT)</button>
+          <div class="row-2">
+            <button class="btn-secondary" onclick="exportDataJSON()">⬇ EXPORT JSON</button>
+            <button class="btn-danger" onclick="resetAllData()">⚠ FACTORY RESET</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Bottom Navigation Bar -->
+  <nav class="bottom-nav">
+    <button class="nav-btn active" data-tab="today" onclick="switchTab('today', this)">
+      <span class="nav-icon">⚡</span>
+      <span>EXECUTE</span>
+    </button>
+    <button class="nav-btn" data-tab="analytics" onclick="switchTab('analytics', this)">
+      <span class="nav-icon">📊</span>
+      <span>INSIGHTS</span>
+    </button>
+    <button class="nav-btn" data-tab="architect" onclick="switchTab('architect', this)">
+      <span class="nav-icon">🛠️</span>
+      <span>ROUTINE</span>
+    </button>
+    <button class="nav-btn" data-tab="settings" onclick="switchTab('settings', this)">
+      <span class="nav-icon">🔒</span>
+      <span>STRICT</span>
+    </button>
+  </nav>
+
+  <!-- ==================== MODAL 1: PROOF OF WORK CHECKOFF ==================== -->
+  <div class="modal-backdrop" id="powModal">
+    <div class="modal-box">
+      <div class="modal-title">PROOF-OF-WORK VERIFICATION</div>
+      <div class="modal-sub" id="powBlockLabel">Log tangible output to lock in completion.</div>
+      <div class="input-group">
+        <label>What did you execute? (Required)</label>
+        <input type="text" class="input-field" id="powInput" placeholder="e.g., Solved 5 problems, 60kg bench 3x8, 45m deep focus..." />
+      </div>
+      <div class="row-2">
+        <button class="btn-secondary" onclick="closeModal('powModal')">CANCEL</button>
+        <button class="btn-primary" onclick="confirmPowCheckoff()">VERIFY & LOCK IN</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL 2: ADD / EDIT ROUTINE BLOCK ==================== -->
+  <div class="modal-backdrop" id="builderModal">
+    <div class="modal-box">
+      <div class="modal-title" id="builderModalTitle">ADD ROUTINE BLOCK</div>
+      <div class="modal-sub">Define a high-accountability time anchor.</div>
+
+      <input type="hidden" id="editBlockId" />
+
+      <div class="input-group">
+        <label>Block Title</label>
+        <input type="text" class="input-field" id="blockTitleInput" placeholder="e.g., Wake Up & Gym Session" />
+      </div>
+
+      <div class="row-2">
+        <div class="input-group">
+          <label>Start Time</label>
+          <input type="time" class="input-field" id="blockStartInput" value="06:00" />
+        </div>
+        <div class="input-group">
+          <label>End Time</label>
+          <input type="time" class="input-field" id="blockEndInput" value="07:00" />
+        </div>
+      </div>
+
+      <div class="row-2">
+        <div class="input-group">
+          <label>Category</label>
+          <select class="input-field" id="blockCatInput">
+            <option value="FITNESS">FITNESS</option>
+            <option value="DEEP WORK">DEEP WORK</option>
+            <option value="ACADEMICS">ACADEMICS</option>
+            <option value="SPORTS">SPORTS</option>
+            <option value="DISCIPLINE">DISCIPLINE</option>
+          </select>
+        </div>
+        <div class="input-group">
+          <label>Reminder Mode</label>
+          <select class="input-field" id="blockAlarmInput">
+            <option value="alarm">Loud Alarm + Push</option>
+            <option value="push">Standard Push</option>
+            <option value="silent">Silent Ledger</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="input-group">
+        <label>Execution Rule / Note (Optional)</label>
+        <input type="text" class="input-field" id="blockDescInput" placeholder="e.g., No phone for first 20 mins" />
+      </div>
+
+      <div class="row-2">
+        <button class="btn-secondary" onclick="closeModal('builderModal')">CANCEL</button>
+        <button class="btn-primary" onclick="saveRoutineBlock()">SAVE BLOCK</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL 3: STARTER TEMPLATES ==================== -->
+  <div class="modal-backdrop" id="templatesModal">
+    <div class="modal-box">
+      <div class="modal-title">LOAD STARTER ARCHETYPE</div>
+      <div class="modal-sub">Start from a blank slate or load a customizable blueprint (you can edit every block afterward).</div>
+
+      <div style="display:flex; flex-direction:column; gap:10px; margin-bottom:14px;">
+        <button class="btn-secondary" style="text-align:left;" onclick="applyTemplate('blank')">
+          <strong>⬛ Blank Slate (Custom From Scratch)</strong><br/>
+          <span style="font-size:11px; color:var(--text-muted);">Clear blocks and build your own 4–8 daily anchors.</span>
+        </button>
+        <button class="btn-secondary" style="text-align:left;" onclick="applyTemplate('athlete_tech')">
+          <strong>⚡ Student-Athlete + Tech Builder</strong><br/>
+          <span style="font-size:11px; color:var(--text-muted);">Early Gym, Classes, Deep Coding Block, Evening Sport, Night Review.</span>
+        </button>
+        <button class="btn-secondary" style="text-align:left;" onclick="applyTemplate('deep_work')">
+          <strong>🧠 5-Anchor Deep Execution</strong><br/>
+          <span style="font-size:11px; color:var(--text-muted);">Morning Workout, Deep Work I & II, Skill Sprint, Shutdown Ritual.</span>
+        </button>
+      </div>
+      <button class="btn-primary" onclick="closeModal('templatesModal')">CLOSE</button>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL 4: FOCUS CAGE TIMER ==================== -->
+  <div class="modal-backdrop" id="focusModal">
+    <div class="modal-box" style="text-align:center;">
+      <div class="modal-title" id="focusBlockName">DEEP FOCUS CAGE</div>
+      <div class="modal-sub">Stay locked in until the timer completes. Distractions off.</div>
+      <div class="focus-timer-display" id="focusTimerText">45:00</div>
+      <div class="row-2">
+        <button class="btn-secondary" onclick="stopFocusTimer()">EXIT CAGE</button>
+        <button class="btn-primary" id="focusToggleBtn" onclick="toggleFocusPause()">PAUSE</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ==================== STATE & STORAGE ENGINE ====================
+    const STORAGE_KEY = 'LOCKIN_OS_STATE_V1';
+
+    function getDateStr(offsetDays = 0) {
+      const d = new Date();
+      d.setDate(d.getDate() + offsetDays);
+      return d.toISOString().split('T')[0];
+    }
+
+    function isSunday(dateStr) {
+      const [y, m, d] = dateStr.split('-').map(Number);
+      return new Date(y, m - 1, d).getDay() === 0;
+    }
+
+    const DEFAULT_STATE = {
+      settings: {
+        requirePow: true,
+        sameDayLock: false,
+        graceWindow: false,
+        coachTone: 'commander'
+      },
+      freezeTokens: 1,
+      frozenDates: [],
+      editingProfile: 'weekday',
+      profiles: {
+        weekday: [
+          { id: 'b1', title: 'Wake Up & Morning Training', start: '06:00', end: '07:00', category: 'FITNESS', alarm: 'alarm', desc: 'Hydrate immediately. Complete primary workout.' },
+          { id: 'b2', title: 'Core Classes / Primary Work', start: '09:00', end: '16:00', category: 'ACADEMICS', alarm: 'push', desc: 'Zero passive scrolling during gaps.' },
+          { id: 'b3', title: 'Focused Deep Work Session 1', start: '16:30', end: '17:30', category: 'DEEP WORK', alarm: 'alarm', desc: 'Tangible output required: code, notes, or problems solved.' },
+          { id: 'b4', title: 'Evening Sport / Conditioning', start: '18:00', end: '20:00', category: 'SPORTS', alarm: 'push', desc: 'Skill execution and controlled intensity.' },
+          { id: 'b5', title: 'Night Revision & Shutdown', start: '21:15', end: '22:15', category: 'DISCIPLINE', alarm: 'alarm', desc: 'Review day output and prepare tomorrow.' }
+        ],
+        weekend: [
+          { id: 'w1', title: 'Active Recovery & Mobility', start: '08:30', end: '09:15', category: 'FITNESS', alarm: 'push', desc: 'Walk, stretch, and physical reset.' },
+          { id: 'w2', title: 'Deep Skill Sprint (2 Hours)', start: '09:30', end: '11:30', category: 'DEEP WORK', alarm: 'alarm', desc: 'Build a project or complete a hands-on lab.' },
+          { id: 'w3', title: 'Backlog & Concept Mastery', start: '15:00', end: '16:30', category: 'ACADEMICS', alarm: 'push', desc: 'Close weak areas from the week.' },
+          { id: 'w4', title: 'Weekly Telemetry & Planning', start: '18:00', end: '19:00', category: 'DISCIPLINE', alarm: 'alarm', desc: 'Audit metrics and set 3 non-negotiable targets.' }
+        ]
+      },
+      // logs[YYYY-MM-DD] = { completed: { blockId: { timestamp, pow } }, frozen: boolean }
+      logs: {}
+    };
+
+    let state = loadState();
+    let selectedDate = getDateStr(0);
+    let pendingPowBlockId = null;
+    let notifiedBlocksToday = new Set();
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(DEFAULT_STATE));
+          return JSON.parse(JSON.stringify(DEFAULT_STATE));
+        }
+        return { ...DEFAULT_STATE, ...JSON.parse(raw) };
+      } catch (e) {
+        return JSON.parse(JSON.stringify(DEFAULT_STATE));
+      }
+    }
+
+    function persistState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+
+    function getBlocksForDate(dateStr) {
+      const profileKey = isSunday(dateStr) ? 'weekend' : 'weekday';
+      return [...(state.profiles[profileKey] || [])].sort((a, b) => a.start.localeCompare(b.start));
+    }
+
+    function getDayLog(dateStr) {
+      if (!state.logs[dateStr]) {
+        state.logs[dateStr] = { completed: {} };
+      }
+      return state.logs[dateStr];
+    }
+
+    // ==================== AUDIO ALARM ENGINE (WEB AUDIO API) ====================
+    function playTacticalChime(isUrgent = false) {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const notes = isUrgent ? [523.25, 659.25, 783.99, 1046.5] : [587.33, 880];
+        notes.forEach((freq, idx) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = isUrgent ? 'sawtooth' : 'triangle';
+          osc.frequency.setValueAtTime(freq, ctx.currentTime + idx * 0.14);
+          gain.gain.setValueAtTime(0.18, ctx.currentTime + idx * 0.14);
+          gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + idx * 0.14 + 0.35);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(ctx.currentTime + idx * 0.14);
+          osc.stop(ctx.currentTime + idx * 0.14 + 0.36);
+        });
+      } catch (e) {}
+    }
+
+    function testAlarmSound() {
+      playTacticalChime(true);
+      showToast('Tactical alarm triggered.');
+    }
+
+    // ==================== NATIVE NOTIFICATIONS ====================
+    async function requestNotificationPermission() {
+      if ('Notification' in window) {
+        const res = await Notification.requestPermission();
+        if (res === 'granted') {
+          playTacticalChime(false);
+          new Notification('LOCKIN OS ACTIVE', { body: 'Smart block alarms and missed-window alerts armed.' });
+        } else {
+          alert('Please allow Notifications in Android App Settings for LOCKIN OS.');
+        }
+      }
+    }
+
+    function triggerBlockReminder(block, type) {
+      playTacticalChime(type === 'overdue');
+      if ('Notification' in window && Notification.permission === 'granted') {
+        const title = type === 'start' ? `⚡ START: ${block.title}` : `⚠️ OVERDUE: ${block.title}`;
+        const body = type === 'start'
+          ? `Window ${block.start}–${block.end} is live. Execute now.`
+          : `You haven't checked off ${block.title}. Don't break your chain.`;
+        new Notification(title, { body });
+      }
+    }
+
+    // ==================== CORE RENDERING ====================
+    function renderAll() {
+      const todayStr = getDateStr(0);
+      document.getElementById('topDateLabel').textContent = new Date().toLocaleDateString('en-US', {
+        weekday: 'short', month: 'short', day: 'numeric'
+      }).toUpperCase();
+
+      // Settings sync
+      document.getElementById('optRequirePow').checked = state.settings.requirePow;
+      document.getElementById('optSameDayLock').checked = state.settings.sameDayLock;
+      document.getElementById('optGraceWindow').checked = state.settings.graceWindow;
+      document.getElementById('coachToneSelect').value = state.settings.coachTone;
+
+      // Streaks & Freeze Tokens
+      const stats = computeTelemetry();
+      document.getElementById('streakCount').textContent = stats.currentStreak;
+      document.getElementById('freezeCount').textContent = state.freezeTokens;
+      document.getElementById('freezeBtnCount').textContent = state.freezeTokens;
+
+      renderWeekStrip();
+      renderDayExecution();
+      renderAICoach(stats);
+      renderAnalytics(stats);
+      renderArchitect();
+    }
+
+    function renderWeekStrip() {
+      const container = document.getElementById('weekStrip');
+      container.innerHTML = '';
+      const todayStr = getDateStr(0);
+
+      for (let i = -5; i <= 1; i++) {
+        const dStr = getDateStr(i);
+        const [y, m, d] = dStr.split('-').map(Number);
+        const dateObj = new Date(y, m - 1, d);
+        const dayName = dateObj.toLocaleDateString('en-US', { weekday: 'short' });
+
+        const blocks = getBlocksForDate(dStr);
+        const log = getDayLog(dStr);
+        const doneCount = blocks.filter(b => log.completed[b.id]).length;
+        const pct = blocks.length ? Math.round((doneCount / blocks.length) * 100) : 0;
+
+        let dotClass = '';
+        if (dStr < todayStr) {
+          dotClass = pct >= 80 ? 'high' : pct >= 40 ? 'mid' : 'low';
+        } else if (dStr === todayStr && doneCount > 0) {
+          dotClass = pct >= 80 ? 'high' : 'mid';
+        }
+
+        const chip = document.createElement('div');
+        chip.className = `day-chip ${dStr === selectedDate ? 'active' : ''} ${dStr < todayStr ? 'locked-past' : ''}`;
+        chip.innerHTML = `
+          <div class="d-name">${i === 0 ? 'TODAY' : dayName}</div>
+          <div class="d-num">${d}</div>
+          <div class="d-dot ${dotClass}"></div>
+        `;
+        chip.onclick = () => {
+          selectedDate = dStr;
+          renderAll();
+        };
+        container.appendChild(chip);
+      }
+    }
+
+    function renderDayExecution() {
+      const todayStr = getDateStr(0);
+      const isPast = selectedDate < todayStr;
+      const isFuture = selectedDate > todayStr;
+      const isFrozen = state.frozenDates.includes(selectedDate);
+
+      const blocks = getBlocksForDate(selectedDate);
+      const log = getDayLog(selectedDate);
+      const doneCount = blocks.filter(b => log.completed[b.id]).length;
+      const total = blocks.length;
+      const pct = total ? Math.round((doneCount / total) * 100) : 0;
+
+      // Update Hero Ring
+      const circumference = 251.2;
+      const offset = circumference - (pct / 100) * circumference;
+      const ringEl = document.getElementById('heroRing');
+      ringEl.style.strokeDashoffset = offset;
+      ringEl.style.stroke = pct >= 85 ? 'var(--emerald)' : pct >= 50 ? 'var(--cyan)' : 'var(--amber)';
+
+      document.getElementById('heroPct').textContent = `${pct}%`;
+      document.getElementById('heroRatio').textContent = `${doneCount}/${total}`;
+      document.getElementById('activeProfileBadge').textContent =
+        `PROFILE: ${isSunday(selectedDate) ? 'SUNDAY RECOVERY' : 'WEEKDAY GRIND'}`;
+
+      // Lock State Banner
+      const banner = document.getElementById('statusBanner');
+      const lockLabel = document.getElementById('lockStateLabel');
+
+      if (isPast) {
+        banner.style.display = 'flex';
+        banner.className = 'alert-banner locked';
+        banner.innerHTML = `<span>🔒 <strong>IMMUTABLE LEDGER:</strong> ${selectedDate} has passed. Past records are permanently sealed.</span>`;
+        lockLabel.textContent = '🔒 SEALED';
+        lockLabel.style.color = 'var(--crimson)';
+      } else if (isFrozen) {
+        banner.style.display = 'flex';
+        banner.className = 'alert-banner reminder';
+        banner.innerHTML = `<span>❄️ <strong>FREEZE TOKEN ACTIVE:</strong> Streak decay is paused for today due to recovery/emergency.</span>`;
+        lockLabel.textContent = '❄️ FROZEN';
+        lockLabel.style.color = 'var(--cyan)';
+      } else if (isFuture) {
+        banner.style.display = 'none';
+        lockLabel.textContent = '📅 SCHEDULED';
+        lockLabel.style.color = 'var(--text-secondary)';
+      } else {
+        // Check for overdue uncompleted blocks today
+        const nowMins = getCurrentMinutes();
+        const overdueBlocks = blocks.filter(b => !log.completed[b.id] && timeToMins(b.end) < nowMins);
+        if (overdueBlocks.length > 0) {
+          banner.style.display = 'flex';
+          banner.className = 'alert-banner reminder';
+          banner.innerHTML = `<span>⚠️ <strong>FORGOT SOMETHING?</strong> "${overdueBlocks[0].title}" window passed (${overdueBlocks[0].end}). Log it now or lose integrity.</span>`;
+        } else {
+          banner.style.display = 'none';
+        }
+        lockLabel.textContent = '● LIVE LEDGER';
+        lockLabel.style.color = 'var(--emerald)';
+      }
+
+      // Render Block List
+      const listEl = document.getElementById('routineBlockList');
+      listEl.innerHTML = '';
+
+      if (blocks.length === 0) {
+        listEl.innerHTML = `
+          <div class="empty-box">
+            <h3>No Routine Blocks Configured</h3>
+            <p>Build your custom daily execution anchors or load a starter template.</p>
+            <button class="btn-primary" onclick="openBuilderModal()">+ ADD FIRST BLOCK</button>
+          </div>
+        `;
+        return;
+      }
+
+      const nowMins = getCurrentMinutes();
+
+      blocks.forEach(block => {
+        const entry = log.completed[block.id];
+        const startM = timeToMins(block.start);
+        const endM = timeToMins(block.end);
+
+        let statusClass = '';
+        let statusTag = '';
+
+        if (entry) {
+          statusClass = 'status-completed';
+          statusTag = `<span style="color:var(--emerald); font-weight:700;">✓ DONE</span>`;
+        } else if (isPast) {
+          statusClass = 'status-missed';
+          statusTag = `<span style="color:var(--crimson); font-weight:700;">✕ MISSED</span>`;
+        } else if (!isFuture && nowMins >= startM && nowMins <= endM) {
+          statusClass = 'status-active';
+          statusTag = `<span style="color:var(--cyan); font-weight:700;">● ACTIVE NOW</span>`;
+        } else if (!isFuture && nowMins > endM) {
+          if (state.settings.graceWindow && (nowMins - endM) > 90) {
+            statusClass = 'status-missed';
+            statusTag = `<span style="color:var(--crimson); font-weight:700;">✕ EXPIRED</span>`;
+          } else {
+            statusClass = 'status-overdue';
+            statusTag = `<span style="color:var(--amber); font-weight:700;">! OVERDUE</span>`;
+          }
+        }
+
+        const card = document.createElement('div');
+        card.className = `block-card ${statusClass}`;
+        card.innerHTML = `
+          <div class="block-top">
+            <div>
+              <div class="block-time">
+                <span>${format12h(block.start)} – ${format12h(block.end)}</span>
+                <span class="cat-tag">${block.category}</span>
+                ${statusTag}
+              </div>
+              <div class="block-title">${escapeHtml(block.title)}</div>
+              ${block.desc ? `<div class="block-desc">${escapeHtml(block.desc)}</div>` : ''}
+            </div>
+            <button class="check-btn" onclick="handleBlockToggle('${block.id}')">
+              ${entry ? '✓' : isPast ? '✕' : '○'}
+            </button>
+          </div>
+          ${entry && entry.pow ? `<div class="pow-display"><span>OUTPUT:</span> ${escapeHtml(entry.pow)}</div>` : ''}
+          ${!isPast && !entry ? `
+            <div class="block-actions-row">
+              <button class="mini-btn" onclick="startFocusCage('${block.id}')">⏱ FOCUS CAGE</button>
+            </div>
+          ` : ''}
+        `;
+        listEl.appendChild(card);
+      });
+
+      updateLiveCountdown();
+    }
+
+    function handleBlockToggle(blockId) {
+      const todayStr = getDateStr(0);
+      if (selectedDate < todayStr) {
+        alert('STRICT MODE: Past days are locked at midnight. You cannot alter yesterday’s ledger.');
+        return;
+      }
+      if (selectedDate > todayStr) {
+        alert('You cannot check off future dates ahead of time.');
+        return;
+      }
+
+      const blocks = getBlocksForDate(selectedDate);
+      const block = blocks.find(b => b.id === blockId);
+      if (!block) return;
+
+      const log = getDayLog(selectedDate);
+      const nowMins = getCurrentMinutes();
+      const endM = timeToMins(block.end);
+
+      if (!log.completed[blockId] && state.settings.graceWindow && (nowMins - endM) > 90) {
+        alert('STRICT GRACE WINDOW EXPIRED: More than 90 minutes passed since this block ended.');
+        return;
+      }
+
+      // If already completed, allow unchecking on same day
+      if (log.completed[blockId]) {
+        delete log.completed[blockId];
+        persistState();
+        renderAll();
+        return;
+      }
+
+      // Require Proof of Work if enabled
+      if (state.settings.requirePow) {
+        pendingPowBlockId = blockId;
+        document.getElementById('powBlockLabel').textContent = `Block: "${block.title}" (${block.start}–${block.end})`;
+        document.getElementById('powInput').value = '';
+        openModal('powModal');
+        setTimeout(() => document.getElementById('powInput').focus(), 100);
+      } else {
+        completeBlockNow(blockId, 'Completed on schedule');
+      }
+    }
+
+    function confirmPowCheckoff() {
+      const val = document.getElementById('powInput').value.trim();
+      if (val.length < 3) {
+        alert('Enter a real Proof-of-Work note (at least 3 characters) before locking in.');
+        return;
+      }
+      completeBlockNow(pendingPowBlockId, val);
+      closeModal('powModal');
+    }
+
+    function completeBlockNow(blockId, powText) {
+      const log = getDayLog(selectedDate);
+      log.completed[blockId] = {
+        timestamp: new Date().toISOString(),
+        pow: powText
+      };
+      playTacticalChime(false);
+      checkEarnFreezeToken();
+      persistState();
+      renderAll();
+    }
+
+    // ==================== ADAPTIVE AI ACCOUNTABILITY OFFICER ====================
+    function renderAICoach(stats) {
+      const tone = state.settings.coachTone;
+      const msgEl = document.getElementById('coachMessage');
+      const metricsEl = document.getElementById('coachMetrics');
+
+      const todayStr = getDateStr(0);
+      const todayBlocks = getBlocksForDate(todayStr);
+      const todayDone = todayBlocks.filter(b => getDayLog(todayStr).completed[b.id]).length;
+      const todayPct = todayBlocks.length ? Math.round((todayDone / todayBlocks.length) * 100) : 0;
+
+      let message = '';
+
+      if (stats.totalLogs === 0 && todayDone === 0) {
+        message = tone === 'brutal'
+          ? 'Zero verified blocks logged yet. Anyone can build a routine; almost nobody executes it. Start your first block right now.'
+          : 'System armed and telemetry tracking live. Complete your first block with a Proof-of-Work note to establish baseline momentum.';
+      } else if (todayPct === 100) {
+        message = tone === 'brutal'
+          ? `100% execution today (${todayDone}/${todayBlocks.length}). Good—that is the baseline standard, not a reason to get comfortable. Sleep on time and repeat tomorrow.`
+          : tone === 'mentor'
+          ? `Flawless execution today—every single block locked in. Your discipline is compounding into real results. Recover well tonight.`
+          : `100% MISSION COMPLETE (${todayDone}/${todayBlocks.length}). Current streak stands at ${stats.currentStreak} day(s). Maintain this exact standard tomorrow.`;
+      } else if (stats.weeklyRate >= 85) {
+        message = tone === 'brutal'
+          ? `You are operating at ${stats.weeklyRate}% weekly consistency. Elite output—do not let ${stats.weakestCategory} slip and ruin the week.`
+          : tone === 'mentor'
+          ? `Strong momentum: ${stats.weeklyRate}% completion over the last 7 days! You're building serious consistency. Keep focus on ${stats.weakestCategory}.`
+          : `HIGH MOMENTUM DETECTED: ${stats.weeklyRate}% 7-day execution rate. You are outworking 90% of peers. Lock in remaining blocks today.`;
+      } else if (stats.weeklyRate >= 50) {
+        message = tone === 'brutal'
+          ? `Mediocre ${stats.weeklyRate}% weekly execution. You are crushing ${stats.strongestCategory} while dodging ${stats.weakestCategory}. Stop cherry-picking easy tasks.`
+          : tone === 'mentor'
+          ? `You're holding ${stats.weeklyRate}% this week—solid effort on ${stats.strongestCategory}, though ${stats.weakestCategory} needs attention. Win your next block.`
+          : `DRIFT WARNING: 7-day execution at ${stats.weeklyRate}%. Primary bottleneck detected in ${stats.weakestCategory}. Execute the very next block without negotiation.`;
+      } else {
+        message = tone === 'brutal'
+          ? `${stats.weeklyRate}% completion is unacceptable. Your excuses are louder than your output. Forget perfection—complete ONE block in the next 60 minutes.`
+          : tone === 'mentor'
+          ? `Rough stretch at ${stats.weeklyRate}% this week, and that's okay—don't let a slump become a quit. Focus only on completing your next single block today.`
+          : `CRITICAL INTEGRITY ALERT: Execution dropped to ${stats.weeklyRate}%. Reset immediately—lock in your next scheduled block to rebuild your chain.`;
+      }
+
+      msgEl.textContent = message;
+      metricsEl.innerHTML = `
+        <span class="coach-tag">7D SCORE: ${stats.weeklyRate}%</span>
+        <span class="coach-tag">STRONGEST: ${stats.strongestCategory}</span>
+        <span class="coach-tag">BOTTLENECK: ${stats.weakestCategory}</span>
+      `;
+    }
+
+    // ==================== TELEMETRY & ANALYTICS ENGINE ====================
+    function computeTelemetry() {
+      const todayStr = getDateStr(0);
+      let currentStreak = 0;
+      let bestStreak = 0;
+      let tempStreak = 0;
+
+      // Calculate 30-day history
+      let weekDone = 0, weekTotal = 0;
+      let monthDone = 0, monthTotal = 0;
+      let totalVerified = 0;
+
+      const catStats = {};
+
+      for (let i = 29; i >= 0; i--) {
+        const dStr = getDateStr(-i);
+        const blocks = getBlocksForDate(dStr);
+        const log = state.logs[dStr];
+        const done = log ? blocks.filter(b => log.completed[b.id]).length : 0;
+        const total = blocks.length;
+        const pct = total ? (done / total) * 100 : 0;
+        const isFrozen = state.frozenDates.includes(dStr);
+
+        if (log) {
+          totalVerified += Object.keys(log.completed).length;
+        }
+
+        // Only count days where user had activity or past 7 days
+        if (i < 7) {
+          weekDone += done;
+          weekTotal += total;
+        }
+        monthDone += done;
+        monthTotal += total;
+
+        blocks.forEach(b => {
+          if (!catStats[b.category]) catStats[b.category] = { done: 0, total: 0 };
+          if (i < 14) {
+            catStats[b.category].total += 1;
+            if (log && log.completed[b.id]) catStats[b.category].done += 1;
+          }
+        });
+
+        if (pct >= 70 || isFrozen) {
+          tempStreak++;
+          if (tempStreak > bestStreak) bestStreak = tempStreak;
+        } else if (dStr !== todayStr) {
+          tempStreak = 0;
+        }
+      }
+
+      currentStreak = tempStreak;
+
+      let strongestCategory = 'N/A';
+      let weakestCategory = 'N/A';
+      let maxCatPct = -1;
+      let minCatPct = 101;
+
+      Object.entries(catStats).forEach(([cat, val]) => {
+        const p = val.total ? Math.round((val.done / val.total) * 100) : 0;
+        if (p > maxCatPct) { maxCatPct = p; strongestCategory = `${cat} (${p}%)`; }
+        if (p < minCatPct) { minCatPct = p; weakestCategory = `${cat} (${p}%)`; }
+      });
+
+      return {
+        currentStreak,
+        bestStreak,
+        weeklyRate: weekTotal ? Math.round((weekDone / weekTotal) * 100) : 0,
+        monthlyRate: monthTotal ? Math.round((monthDone / monthTotal) * 100) : 0,
+        totalLogs: totalVerified,
+        catStats,
+        strongestCategory,
+        weakestCategory
+      };
+    }
+
+    function renderAnalytics(stats) {
+      document.getElementById('kpiWeeklyRate').textContent = `${stats.weeklyRate}%`;
+      document.getElementById('kpiMonthlyRate').textContent = `${stats.monthlyRate}%`;
+      document.getElementById('kpiBestStreak').textContent = `${stats.bestStreak}d`;
+      document.getElementById('kpiTotalDone').textContent = stats.totalLogs;
+
+      // 7-Day Bar Chart
+      const barContainer = document.getElementById('weeklyBarChart');
+      barContainer.innerHTML = '';
+      for (let i = -6; i <= 0; i++) {
+        const dStr = getDateStr(i);
+        const [y, m, d] = dStr.split('-').map(Number);
+        const label = new Date(y, m - 1, d).toLocaleDateString('en-US', { weekday: 'narrow' });
+        const blocks = getBlocksForDate(dStr);
+        const log = getDayLog(dStr);
+        const done = blocks.filter(b => log.completed[b.id]).length;
+        const pct = blocks.length ? Math.round((done / blocks.length) * 100) : 0;
+
+        const color = pct >= 85 ? 'var(--emerald)' : pct >= 50 ? 'var(--cyan)' : pct > 0 ? 'var(--amber)' : 'var(--border-bright)';
+
+        const col = document.createElement('div');
+        col.className = 'bar-col';
+        col.innerHTML = `
+          <span class="bar-val">${pct}%</span>
+          <div class="bar-fill" style="height:${Math.max(pct, 4)}%; background:${color};"></div>
+          <span class="bar-lbl">${label}</span>
+        `;
+        barContainer.appendChild(col);
+      }
+
+      // 28-Day Heatmap
+      const heatEl = document.getElementById('monthlyHeatmap');
+      heatEl.innerHTML = '';
+      for (let i = -27; i <= 0; i++) {
+        const dStr = getDateStr(i);
+        const dayNum = dStr.split('-')[2];
+        const blocks = getBlocksForDate(dStr);
+        const log = state.logs[dStr];
+        const done = log ? blocks.filter(b => log.completed[b.id]).length : 0;
+        const pct = blocks.length ? Math.round((done / blocks.length) * 100) : 0;
+
+        let cls = '';
+        if (pct >= 85) cls = 'lvl-3';
+        else if (pct >= 50) cls = 'lvl-2';
+        else if (pct > 0) cls = 'lvl-1';
+        else if (i < 0 && log) cls = 'lvl-miss';
+
+        const cell = document.createElement('div');
+        cell.className = `heat-cell ${cls}`;
+        cell.textContent = dayNum;
+        cell.title = `${dStr}: ${pct}%`;
+        heatEl.appendChild(cell);
+      }
+
+      // Category Breakdown
+      const catEl = document.getElementById('categoryBreakdown');
+      catEl.innerHTML = '';
+      Object.entries(stats.catStats).forEach(([cat, val]) => {
+        const pct = val.total ? Math.round((val.done / val.total) * 100) : 0;
+        catEl.innerHTML += `
+          <div class="cat-row">
+            <div class="cat-row-top">
+              <span>${cat}</span>
+              <span>${val.done}/${val.total} (${pct}%)</span>
+            </div>
+            <div class="progress-track">
+              <div class="progress-bar" style="width:${pct}%; background:${pct >= 80 ? 'var(--emerald)' : 'var(--cyan)'};"></div>
+            </div>
+          </div>
+        `;
+      });
+
+      // Recent Proof of Work Logs
+      const powEl = document.getElementById('powJournalList');
+      const entries = [];
+      Object.entries(state.logs).sort((a, b) => b[0].localeCompare(a[0])).forEach(([date, l]) => {
+        const blocks = getBlocksForDate(date);
+        Object.entries(l.completed || {}).forEach(([bId, info]) => {
+          const blk = blocks.find(x => x.id === bId);
+          if (blk && info.pow) {
+            entries.push({ date, title: blk.title, pow: info.pow });
+          }
+        });
+      });
+
+      if (entries.length === 0) {
+        powEl.innerHTML = '<p style="color:var(--text-muted);">No Proof-of-Work outputs logged yet. Complete a block to record your progress.</p>';
+      } else {
+        powEl.innerHTML = entries.slice(0, 8).map(e => `
+          <div style="padding:8px 0; border-bottom:1px solid var(--border);">
+            <div style="font-family:var(--font-mono); font-size:10px; color:var(--cyan);">${e.date} • ${escapeHtml(e.title)}</div>
+            <div style="color:var(--text-primary); margin-top:2px;">"${escapeHtml(e.pow)}"</div>
+          </div>
+        `).join('');
+      }
+    }
+
+    // ==================== ROUTINE ARCHITECT (CUSTOM EDITOR) ====================
+    function renderArchitect() {
+      const profile = state.editingProfile || 'weekday';
+      document.getElementById('profileSelector').value = profile;
+      const blocks = [...(state.profiles[profile] || [])].sort((a, b) => a.start.localeCompare(b.start));
+
+      const container = document.getElementById('architectBlockList');
+      container.innerHTML = '';
+
+      if (blocks.length === 0) {
+        container.innerHTML = '<div class="empty-box"><p>No blocks in this profile yet. Tap + CREATE NEW BLOCK above.</p></div>';
+        return;
+      }
+
+      blocks.forEach(b => {
+        const item = document.createElement('div');
+        item.className = 'block-card';
+        item.innerHTML = `
+          <div class="block-top">
+            <div>
+              <div class="block-time">${format12h(b.start)} – ${format12h(b.end)} <span class="cat-tag">${b.category}</span></div>
+              <div class="block-title">${escapeHtml(b.title)}</div>
+              ${b.desc ? `<div class="block-desc">${escapeHtml(b.desc)}</div>` : ''}
+            </div>
+            <div style="display:flex; gap:6px;">
+              <button class="mini-btn" onclick="openBuilderModal('${b.id}')">EDIT</button>
+              <button class="mini-btn" style="color:var(--crimson);" onclick="deleteBlock('${b.id}')">DEL</button>
+            </div>
+          </div>
+        `;
+        container.appendChild(item);
+      });
+    }
+
+    function switchEditingProfile(val) {
+      state.editingProfile = val;
+      persistState();
+      renderArchitect();
+    }
+
+    function openBuilderModal(blockId = null) {
+      if (state.settings.sameDayLock && selectedDate === getDateStr(0)) {
+        const nowH = new Date().getHours();
+        if (nowH >= 8 && blockId) {
+          alert('STRICT SAME-DAY LOCKOUT: Editing existing blocks after 8:00 AM is locked to prevent mid-day excuses. You can still add new blocks or edit tomorrow.');
+          return;
+        }
+      }
+
+      const profile = state.editingProfile || 'weekday';
+      const blocks = state.profiles[profile] || [];
+
+      if (blockId) {
+        const b = blocks.find(x => x.id === blockId);
+        if (!b) return;
+        document.getElementById('builderModalTitle').textContent = 'EDIT ROUTINE BLOCK';
+        document.getElementById('editBlockId').value = b.id;
+        document.getElementById('blockTitleInput').value = b.title;
+        document.getElementById('blockStartInput').value = b.start;
+        document.getElementById('blockEndInput').value = b.end;
+        document.getElementById('blockCatInput').value = b.category;
+        document.getElementById('blockAlarmInput').value = b.alarm || 'alarm';
+        document.getElementById('blockDescInput').value = b.desc || '';
+      } else {
+        document.getElementById('builderModalTitle').textContent = 'ADD ROUTINE BLOCK';
+        document.getElementById('editBlockId').value = '';
+        document.getElementById('blockTitleInput').value = '';
+        document.getElementById('blockStartInput').value = '07:00';
+        document.getElementById('blockEndInput').value = '08:00';
+        document.getElementById('blockCatInput').value = 'DEEP WORK';
+        document.getElementById('blockAlarmInput').value = 'alarm';
+        document.getElementById('blockDescInput').value = '';
+      }
+      openModal('builderModal');
+    }
+
+    function saveRoutineBlock() {
+      const title = document.getElementById('blockTitleInput').value.trim();
+      const start = document.getElementById('blockStartInput').value;
+      const end = document.getElementById('blockEndInput').value;
+      const category = document.getElementById('blockCatInput').value;
+      const alarm = document.getElementById('blockAlarmInput').value;
+      const desc = document.getElementById('blockDescInput').value.trim();
+      const editId = document.getElementById('editBlockId').value;
+
+      if (!title || !start || !end) {
+        alert('Title, start time, and end time are required.');
+        return;
+      }
+
+      const profile = state.editingProfile || 'weekday';
+      if (!state.profiles[profile]) state.profiles[profile] = [];
+
+      if (editId) {
+        const idx = state.profiles[profile].findIndex(x => x.id === editId);
+        if (idx !== -1) {
+          state.profiles[profile][idx] = { id: editId, title, start, end, category, alarm, desc };
+        }
+      } else {
+        state.profiles[profile].push({
+          id: 'blk_' + Date.now(),
+          title, start, end, category, alarm, desc
+        });
+      }
+
+      persistState();
+      closeModal('builderModal');
+      renderAll();
+    }
+
+    function deleteBlock(blockId) {
+      if (state.settings.sameDayLock) {
+        alert('STRICT SAME-DAY LOCKOUT: Cannot delete blocks while Same-Day Lock is active.');
+        return;
+      }
+      if (!confirm('Remove this block from the routine profile?')) return;
+      const profile = state.editingProfile || 'weekday';
+      state.profiles[profile] = state.profiles[profile].filter(b => b.id !== blockId);
+      persistState();
+      renderAll();
+    }
+
+    function openTemplatesModal() {
+      openModal('templatesModal');
+    }
+
+    function applyTemplate(type) {
+      if (type === 'blank') {
+        state.profiles.weekday = [];
+        state.profiles.weekend = [];
+      } else if (type === 'athlete_tech') {
+        state.profiles = JSON.parse(JSON.stringify(DEFAULT_STATE.profiles));
+      } else if (type === 'deep_work') {
+        state.profiles.weekday = [
+          { id: 'dw1', title: 'Morning Conditioning & Mobility', start: '06:30', end: '07:30', category: 'FITNESS', alarm: 'alarm', desc: 'Sweat before screens.' },
+          { id: 'dw2', title: 'Deep Work Block I (Hardest Problem)', start: '09:00', end: '11:30', category: 'DEEP WORK', alarm: 'alarm', desc: 'Phone in another room.' },
+          { id: 'dw3', title: 'Deep Work Block II (Execution)', start: '14:00', end: '16:30', category: 'DEEP WORK', alarm: 'push', desc: 'Ship tangible progress.' },
+          { id: 'dw4', title: 'Skill Acquisition & Reading', start: '18:30', end: '19:30', category: 'ACADEMICS', alarm: 'push', desc: 'Active notes only.' },
+          { id: 'dw5', title: 'Digital Sunset & Shutdown', start: '21:30', end: '22:00', category: 'DISCIPLINE', alarm: 'alarm', desc: 'Plan tomorrow’s 3 priorities.' }
+        ];
+      }
+      persistState();
+      closeModal('templatesModal');
+      renderAll();
+    }
+
+    // ==================== FOCUS CAGE TIMER ====================
+    let focusInterval = null;
+    let focusSecondsLeft = 2700;
+    let focusPaused = false;
+
+    function startFocusCage(blockId) {
+      const blocks = getBlocksForDate(selectedDate);
+      const b = blocks.find(x => x.id === blockId);
+      if (!b) return;
+
+      const mins = Math.max(15, Math.min(120, timeToMins(b.end) - timeToMins(b.start)));
+      focusSecondsLeft = mins * 60;
+      focusPaused = false;
+      document.getElementById('focusBlockName').textContent = b.title.toUpperCase();
+      document.getElementById('focusToggleBtn').textContent = 'PAUSE';
+      updateFocusDisplay();
+      openModal('focusModal');
+
+      clearInterval(focusInterval);
+      focusInterval = setInterval(() => {
+        if (!focusPaused && focusSecondsLeft > 0) {
+          focusSecondsLeft--;
+          updateFocusDisplay();
+          if (focusSecondsLeft === 0) {
+            clearInterval(focusInterval);
+            playTacticalChime(true);
+            alert(`FOCUS CAGE COMPLETE: "${b.title}" finished! Log your Proof-of-Work now.`);
+            closeModal('focusModal');
+          }
+        }
+      }, 1000);
+    }
+
+    function updateFocusDisplay() {
+      const m = Math.floor(focusSecondsLeft / 60).toString().padStart(2, '0');
+      const s = (focusSecondsLeft % 60).toString().padStart(2, '0');
+      document.getElementById('focusTimerText').textContent = `${m}:${s}`;
+    }
+
+    function toggleFocusPause() {
+      focusPaused = !focusPaused;
+      document.getElementById('focusToggleBtn').textContent = focusPaused ? 'RESUME' : 'PAUSE';
+    }
+
+    function stopFocusTimer() {
+      clearInterval(focusInterval);
+      closeModal('focusModal');
+    }
+
+    // ==================== STRICT TOKENS, SETTINGS & LIVE TICKER ====================
+    function checkEarnFreezeToken() {
+      const stats = computeTelemetry();
+      if (stats.currentStreak > 0 && stats.currentStreak % 14 === 0 && state.freezeTokens < 2) {
+        state.freezeTokens += 1;
+      }
+    }
+
+    function useFreezeToken() {
+      const todayStr = getDateStr(0);
+      if (state.frozenDates.includes(todayStr)) {
+        alert('Today is already protected by a Freeze Token.');
+        return;
+      }
+      if (state.freezeTokens <= 0) {
+        alert('No Freeze Tokens available. Earn 1 token for every 14 consecutive days of 70%+ execution.');
+        return;
+      }
+      if (confirm('Deploy 1 Freeze Token for today? Use only for genuine illness, travel, or emergencies.')) {
+        state.freezeTokens -= 1;
+        state.frozenDates.push(todayStr);
+        persistState();
+        renderAll();
+      }
+    }
+
+    function changeCoachTone(val) {
+      state.settings.coachTone = val;
+      persistState();
+      renderAll();
+    }
+
+    function saveSettings() {
+      state.settings.requirePow = document.getElementById('optRequirePow').checked;
+      state.settings.sameDayLock = document.getElementById('optSameDayLock').checked;
+      state.settings.graceWindow = document.getElementById('optGraceWindow').checked;
+      persistState();
+      renderAll();
+    }
+
+    function exportDataJSON() {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `lockin-os-backup-${getDateStr(0)}.json`;
+      a.click();
+    }
+
+    function resetAllData() {
+      if (confirm('WARNING: This will permanently erase all routines, logs, and streaks. Continue?')) {
+        localStorage.removeItem(STORAGE_KEY);
+        state = loadState();
+        selectedDate = getDateStr(0);
+        renderAll();
+      }
+    }
+
+    // Live Countdown & Smart Reminder Watcher (runs every 15s)
+    function updateLiveCountdown() {
+      const todayStr = getDateStr(0);
+      const blocks = getBlocksForDate(todayStr);
+      const log = getDayLog(todayStr);
+      const nowMins = getCurrentMinutes();
+
+      const activeBlock = blocks.find(b => !log.completed[b.id] && nowMins >= timeToMins(b.start) && nowMins <= timeToMins(b.end));
+      const nextBlock = blocks.find(b => !log.completed[b.id] && timeToMins(b.start) > nowMins);
+
+      const titleEl = document.getElementById('nextBlockTitle');
+      const timerEl = document.getElementById('nextBlockTimer');
+
+      if (activeBlock) {
+        const rem = timeToMins(activeBlock.end) - nowMins;
+        titleEl.textContent = `NOW: ${activeBlock.title}`;
+        timerEl.textContent = `ACTIVE WINDOW • ${rem}m REMAINING`;
+        timerEl.style.color = 'var(--emerald)';
+      } else if (nextBlock) {
+        const diff = timeToMins(nextBlock.start) - nowMins;
+        const hrs = Math.floor(diff / 60);
+        const mins = diff % 60;
+        titleEl.textContent = `NEXT: ${nextBlock.title}`;
+        timerEl.textContent = `STARTS IN ${hrs > 0 ? hrs + 'h ' : ''}${mins}m (${format12h(nextBlock.start)})`;
+        timerEl.style.color = 'var(--cyan)';
+      } else {
+        titleEl.textContent = 'DAILY SCHEDULE COMPLETE';
+        timerEl.textContent = 'LOCK IN YOUR FINAL LOGS BEFORE 23:59';
+        timerEl.style.color = 'var(--text-secondary)';
+      }
+
+      // Check Alarm Triggers
+      blocks.forEach(b => {
+        if (log.completed[b.id] || b.alarm === 'silent') return;
+        const sM = timeToMins(b.start);
+        const eM = timeToMins(b.end);
+        const startKey = `${todayStr}_${b.id}_start`;
+        const overdueKey = `${todayStr}_${b.id}_overdue`;
+
+        if (nowMins === sM && !notifiedBlocksToday.has(startKey)) {
+          notifiedBlocksToday.add(startKey);
+          triggerBlockReminder(b, 'start');
+        }
+        if (nowMins === eM + 10 && !notifiedBlocksToday.has(overdueKey)) {
+          notifiedBlocksToday.add(overdueKey);
+          triggerBlockReminder(b, 'overdue');
+        }
+      });
+    }
+
+    // ==================== NAVIGATION & HELPERS ====================
+    function switchTab(tabName, btnEl) {
+      document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+      document.getElementById(`view-${tabName}`).classList.add('active');
+      document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+      btnEl.classList.add('active');
+      renderAll();
+    }
+
+    function openModal(id) { document.getElementById(id).classList.add('open'); }
+    function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+    function getCurrentMinutes() {
+      const now = new Date();
+      return now.getHours() * 60 + now.getMinutes();
+    }
+
+    function timeToMins(tStr) {
+      const [h, m] = tStr.split(':').map(Number);
+      return h * 60 + m;
+    }
+
+    function format12h(tStr) {
+      const [h, m] = tStr.split(':').map(Number);
+      const ampm = h >= 12 ? 'PM' : 'AM';
+      const hr = h % 12 || 12;
+      return `${hr}:${m.toString().padStart(2, '0')} ${ampm}`;
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, s => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[s]));
+    }
+
+    function showToast(msg) {
+      const t = document.createElement('div');
+      t.style.cssText = 'position:fixed;bottom:92px;left:50%;transform:translateX(-50%);background:#18181B;color:#06B6D4;border:1px solid #06B6D4;padding:8px 14px;border-radius:8px;font-family:monospace;font-size:12px;z-index:200;';
+      t.textContent = msg;
+      document.body.appendChild(t);
+      setTimeout(() => t.remove(), 2200);
+    }
+
+    // Boot
+    renderAll();
+    setInterval(updateLiveCountdown, 15000);
+  </script>
+</body>
+</html>
