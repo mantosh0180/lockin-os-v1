@@ -1,0 +1,14 @@
+{
+  "appId": "com.lockinos.execution",
+  "appName": "LOCKIN OS",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https"
+  },
+  "plugins": {
+    "LocalNotifications": {
+      "smallIcon": "ic_stat_icon_config_sample",
+      "iconColor": "#06B6D4"
+    }
+  }
+}
